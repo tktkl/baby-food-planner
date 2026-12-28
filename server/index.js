@@ -1,4 +1,11 @@
 import express from "express";
+import { loadEnvFile } from "node:process";
+
+try {
+  loadEnvFile();
+} catch {
+  // 本地没有 .env 时继续使用系统环境变量。
+}
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
