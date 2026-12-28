@@ -152,7 +152,8 @@ function normalizeBenefit(item) {
   const fallbackLabel = MEAL_DEFAULT_BENEFIT[item.meal] || "养脾胃";
   const labels = [];
   for (const tag of Array.isArray(item.benefitTags) ? item.benefitTags : []) {
-    const label = typeof tag === "string" ? tag : tag?.label;
+    const rawLabel = typeof tag === "string" ? tag : tag?.label;
+    const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
     if (BENEFIT_DIRECTIONS[label] && !labels.includes(label)) labels.push(label);
     if (labels.length === 2) break;
   }
@@ -189,7 +190,11 @@ function createPrompt({ prompt, count, weather, meal, existingMenu }) {
 }
 
 function normalizeMeal(meal) {
-  if (["下午加餐", "水果加餐", "下午水果", "下午水果加餐"].includes(meal)) return "下午水果加餐";
+  const text = typeof meal === "string" ? meal.trim() : "";
+  if (text.includes("加餐") || text.includes("水果")) return "下午水果加餐";
+  if (text.includes("早餐")) return "早餐";
+  if (text.includes("午餐")) return "午餐";
+  if (text.includes("晚餐")) return "晚餐";
   return meal;
 }
 

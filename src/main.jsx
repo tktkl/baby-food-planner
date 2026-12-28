@@ -70,11 +70,22 @@ const MEAL_DEFAULT_BENEFIT = {
   晚餐: "好消化",
 };
 
+function normalizeMealName(meal) {
+  const text = typeof meal === "string" ? meal.trim() : "";
+  if (text.includes("加餐") || text.includes("水果")) return "下午水果加餐";
+  if (text.includes("早餐")) return "早餐";
+  if (text.includes("午餐")) return "午餐";
+  if (text.includes("晚餐")) return "晚餐";
+  return meal;
+}
+
 function normalizeFoodItem(item) {
-  const fallbackLabel = MEAL_DEFAULT_BENEFIT[item.meal] || "养脾胃";
+  const meal = normalizeMealName(item.meal);
+  const fallbackLabel = MEAL_DEFAULT_BENEFIT[meal] || "养脾胃";
   const labels = [];
   for (const tag of Array.isArray(item.benefitTags) ? item.benefitTags : []) {
-    const label = typeof tag === "string" ? tag : tag?.label;
+    const rawLabel = typeof tag === "string" ? tag : tag?.label;
+    const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
     if (BENEFIT_META[label] && !labels.includes(label)) labels.push(label);
     if (labels.length === 2) break;
   }
@@ -87,6 +98,7 @@ function normalizeFoodItem(item) {
     : [];
   return {
     ...item,
+    meal,
     benefitTags: labels.map((label) => ({
       label,
       subtitle: BENEFIT_META[label].subtitle,
@@ -210,8 +222,14 @@ function saveStorage(key, value) {
 function App() {
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem(STORAGE.tab) || "recommend");
   const [prompt, setPrompt] = useState(getInitialPrompt);
-  const [menu, setMenu] = useState(() => readStorage(STORAGE.menu, sampleMenu).map(normalizeFoodItem));
-  const [favorites, setFavorites] = useState(() => readStorage(STORAGE.favorites, []).map(normalizeFoodItem));
+  const [menu, setMenu] = useState(() => {
+    const stored = readStorage(STORAGE.menu, sampleMenu);
+    return (Array.isArray(stored) ? stored : sampleMenu).map(normalizeFoodItem);
+  });
+  const [favorites, setFavorites] = useState(() => {
+    const stored = readStorage(STORAGE.favorites, []);
+    return (Array.isArray(stored) ? stored : []).map(normalizeFoodItem);
+  });
   const [count, setCount] = useState(8);
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(false);
