@@ -56,6 +56,8 @@ const SYSTEM_PROMPT = "你是一位熟悉婴幼儿辅食、中国家庭烹饪和
 
 const FIELD_REQUIREMENTS = `食养字段要求：
 - benefitTags：1 个主要食养方向，最多增加 1 个次要方向，只能从「养脾胃、清内火、追身高、补铁、好消化、增食欲」中选择，格式为 {"label":"养脾胃","subtitle":"软烂好消化","type":"digestive"}。
+- ingredients：字符串数组，每项写食材名称和用量，例如 ["紫薯 50 克","无糖酸奶 80 克"]，不要使用对象。
+- allergens：字符串数组，例如 ["牛奶"]。
 - nutritionHighlights：1 到 3 个具体营养重点，例如 ["优质蛋白","铁"]。
 - benefitSummary：一句话说明这道菜为什么适合这个食养方向，不使用治疗、去火、长高、增高、疗效等表述。
 - tcmPrinciple：一句话中医儿科食养思路，只使用普通食材和「山药、莲子、芡实、红枣、山楂、陈皮、黑芝麻、核桃、百合、绿豆、赤小豆、薏苡仁、枸杞」这类药食同源食材，不使用中药材、中成药、凉茶或偏方。
@@ -98,17 +100,6 @@ function sanitizeBenefitText(value, fallback) {
 }
 
 export function normalizeBenefit(item) {
-  const toStringArray = (value) => {
-    if (Array.isArray(value)) {
-      return value
-        .map((entry) => (typeof entry === "string" ? entry.trim() : String(entry ?? "").trim()))
-        .filter(Boolean);
-    }
-    if (typeof value === "string") {
-      return value.split(/[、,，;；\s]+/).map((entry) => entry.trim()).filter(Boolean);
-    }
-    return [];
-  };
   const meal = normalizeMeal(item.meal);
   const ingredients = toStringArray(item.ingredients);
   const allergens = toStringArray(item.allergens);
@@ -127,11 +118,7 @@ export function normalizeBenefit(item) {
     subtitle: BENEFIT_DIRECTIONS[label].subtitle,
     type: BENEFIT_DIRECTIONS[label].type,
   }));
-  const rawHighlights = Array.isArray(item.nutritionHighlights)
-    ? item.nutritionHighlights
-      .filter((entry) => typeof entry === "string" && entry.trim())
-      .map((entry) => entry.trim())
-    : [];
+  const rawHighlights = toStringArray(item.nutritionHighlights);
   const nutritionHighlights = rawHighlights.length
     ? [...new Set(rawHighlights)].slice(0, 3)
     : primary.highlights;
@@ -146,6 +133,40 @@ export function normalizeBenefit(item) {
     benefitSummary: sanitizeBenefitText(item.benefitSummary, summaryFallback),
     tcmPrinciple: sanitizeBenefitText(item.tcmPrinciple, primary.tcmPrinciple),
   };
+}
+
+function formatTextEntry(entry) {
+  if (typeof entry === "string") return entry.trim();
+  if (typeof entry === "number") return String(entry);
+  if (entry && typeof entry === "object") {
+    const nameKey = ["name", "ingredient", "label", "food", "title", "text"].find(
+      (key) => typeof entry[key] === "string" && entry[key].trim(),
+    );
+    if (nameKey) {
+      const name = entry[nameKey].trim();
+      const extraKey = ["amount", "quantity", "weight", "note", "description", "desc"].find(
+        (key) => (typeof entry[key] === "string" && entry[key].trim()) || typeof entry[key] === "number",
+      );
+      const extra = extraKey ? String(entry[extraKey]).trim() : "";
+      return extra ? `${name} ${extra}` : name;
+    }
+    return Object.values(entry)
+      .filter((value) => typeof value === "string" || typeof value === "number")
+      .map((value) => String(value).trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  }
+  return "";
+}
+
+function toStringArray(value) {
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/[、,，;；]+/)
+      : [];
+  return list.map(formatTextEntry).filter((entry) => entry && entry !== "[object Object]");
 }
 
 function createMenuPrompt({ prompt, count, weather, meal, existingMenu }) {

@@ -53,6 +53,40 @@ function normalizeMealName(meal) {
   return meal;
 }
 
+function formatTextEntry(entry) {
+  if (typeof entry === "string") return entry.trim();
+  if (typeof entry === "number") return String(entry);
+  if (entry && typeof entry === "object") {
+    const nameKey = ["name", "ingredient", "label", "food", "title", "text"].find(
+      (key) => typeof entry[key] === "string" && entry[key].trim(),
+    );
+    if (nameKey) {
+      const name = entry[nameKey].trim();
+      const extraKey = ["amount", "quantity", "weight", "note", "description", "desc"].find(
+        (key) => (typeof entry[key] === "string" && entry[key].trim()) || typeof entry[key] === "number",
+      );
+      const extra = extraKey ? String(entry[extraKey]).trim() : "";
+      return extra ? `${name} ${extra}` : name;
+    }
+    return Object.values(entry)
+      .filter((value) => typeof value === "string" || typeof value === "number")
+      .map((value) => String(value).trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  }
+  return "";
+}
+
+function normalizeList(value) {
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/[、,，;；]+/)
+      : [];
+  return list.map(formatTextEntry).filter((entry) => entry && entry !== "[object Object]");
+}
+
 function normalizeFoodItem(item) {
   const meal = normalizeMealName(item.meal);
   const fallbackLabel = MEAL_DEFAULT_BENEFIT[meal] || "养脾胃";
@@ -65,14 +99,12 @@ function normalizeFoodItem(item) {
   }
   if (!labels.length) labels.push(fallbackLabel);
   const primary = BENEFIT_META[labels[0]];
-  const rawHighlights = Array.isArray(item.nutritionHighlights)
-    ? item.nutritionHighlights
-      .filter((entry) => typeof entry === "string" && entry.trim())
-      .map((entry) => entry.trim())
-    : [];
+  const rawHighlights = normalizeList(item.nutritionHighlights);
   return {
     ...item,
     meal,
+    ingredients: normalizeList(item.ingredients),
+    allergens: normalizeList(item.allergens),
     benefitTags: labels.map((label) => ({
       label,
       subtitle: BENEFIT_META[label].subtitle,
