@@ -33,6 +33,12 @@ h1 { margin-bottom: 0; color: #4d3832; font-family: "ZCOOL KuaiLe", Nunito, sans
 .soft-button span { display: inline-block; margin-right: 2px; font-size: 18px; vertical-align: -1px; }
 .prompt-button { width: 43px; font-size: 20px; }
 .soft-button:disabled, .meal-heading button:disabled { opacity: .55; cursor: wait; }
+.favorite-toolbar { display: flex; align-items: center; gap: 12px; min-height: 38px; margin: 8px 0 12px; padding: 0 13px; border-radius: 14px; background: #fff1e9; color: #c47b69; font-size: 12px; font-weight: 800; }
+.favorite-toolbar button { padding: 7px 0; background: transparent; color: #d7816d; font-size: 12px; font-weight: 800; }
+.favorite-toolbar span { flex: 1; text-align: center; color: #a4877e; font-weight: 600; }
+.favorite-toolbar .cancel-select { color: #9f847b; }
+.selection-button { background: #fff5ec; color: #d9ad99; font-size: 20px; }
+.selection-button.selected { background: #e8927b; color: #fff; font-size: 18px; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .meal-filter { display: flex; gap: 5px; margin: 10px 0 20px; overflow-x: auto; scrollbar-width: none; }
@@ -83,4 +89,5 @@ summary { padding: 10px 0 5px; color: #d18773; cursor: pointer; font-weight: 800
 .modal-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; }
 .text-button { padding: 10px 0; background: transparent; color: #c88675; font-size: 12px; font-weight: 800; }
 .notice { position: fixed; z-index: 40; bottom: calc(85px + env(safe-area-inset-bottom)); left: 50%; padding: 10px 15px; border-radius: 99px; background: #59463f; color: #fff; box-shadow: 0 8px 20px rgba(73, 48, 40, .18); font-size: 12px; transform: translateX(-50%); white-space: nowrap; }
+.batch-remove-button { position: fixed; z-index: 25; right: 18px; bottom: calc(83px + env(safe-area-inset-bottom)); min-height: 42px; padding: 0 16px; border-radius: 14px; background: #d96f61; color: #fff; box-shadow: 0 8px 20px rgba(190, 88, 73, .24); font-size: 12px; font-weight: 800; }
 @media (min-width: 600px) { body { background: #f5eee8; } .app-shell { width: 430px; min-height: 100vh; margin: 0 auto; background: #fff8f1; box-shadow: 0 0 35px rgba(78, 54, 45, .08); } }

@@ -115,6 +115,8 @@ function App() {
   const [promptOpen, setPromptOpen] = useState(false);
   const [draftPrompt, setDraftPrompt] = useState(prompt);
   const [selectedMeal, setSelectedMeal] = useState("全部");
+  const [selectingFavorites, setSelectingFavorites] = useState(false);
+  const [selectedFavoriteIds, setSelectedFavoriteIds] = useState([]);
 
   useEffect(() => {
     saveStorage(STORAGE.menu, menu);
@@ -153,6 +155,28 @@ function App() {
       showNotice("已收藏这道菜");
       return [...current, item];
     });
+  }
+
+  function toggleFavoriteSelection(item) {
+    setSelectedFavoriteIds((current) => current.includes(item.id)
+      ? current.filter((id) => id !== item.id)
+      : [...current, item.id]);
+  }
+
+  function clearFavoriteSelection() {
+    setSelectingFavorites(false);
+    setSelectedFavoriteIds([]);
+  }
+
+  function removeSelectedFavorites() {
+    if (!selectedFavoriteIds.length) return;
+    setFavorites((current) => current.filter((item) => !selectedFavoriteIds.includes(item.id)));
+    showNotice(`已取消收藏 ${selectedFavoriteIds.length} 道菜`);
+    clearFavoriteSelection();
+  }
+
+  function selectAllFavorites() {
+    setSelectedFavoriteIds(favorites.map((item) => item.id));
   }
 
   async function generateMenu(meal = "", requestedCount = count) {
@@ -256,6 +280,22 @@ function App() {
           </section>
         )}
 
+        {activeTab === "favorite" && favorites.length > 0 && (
+          <div className="favorite-toolbar">
+            {!selectingFavorites ? (
+              <button onClick={() => setSelectingFavorites(true)}>批量管理</button>
+            ) : (
+              <>
+                <button onClick={selectedFavoriteIds.length === favorites.length ? () => setSelectedFavoriteIds([]) : selectAllFavorites}>
+                  {selectedFavoriteIds.length === favorites.length ? "取消全选" : "全选"}
+                </button>
+                <span>已选 {selectedFavoriteIds.length} 道</span>
+                <button className="cancel-select" onClick={clearFavoriteSelection}>完成</button>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="meal-filter" role="tablist" aria-label="按餐次筛选">
           {["全部", ...MEALS].map((meal) => (
             <button key={meal} className={selectedMeal === meal ? "active" : ""} onClick={() => setSelectedMeal(meal)}>{meal}</button>
@@ -281,7 +321,7 @@ function App() {
                     {activeTab === "recommend" && <button onClick={() => generateMenu(meal)} disabled={loadingMeal === meal}>{loadingMeal === meal ? "准备中" : "换一批"} ↻</button>}
                   </div>
                   <div className="cards">
-                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} />)}
+                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} selecting={selectingFavorites} selected={selectedFavoriteIds.includes(item.id)} onToggleSelection={toggleFavoriteSelection} />)}
                   </div>
                 </div>
               );
@@ -291,9 +331,13 @@ function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="底部导航">
-        <button className={activeTab === "recommend" ? "active" : ""} onClick={() => { setActiveTab("recommend"); setSelectedMeal("全部"); }}><span>⌂</span>推荐</button>
+        <button className={activeTab === "recommend" ? "active" : ""} onClick={() => { setActiveTab("recommend"); setSelectedMeal("全部"); clearFavoriteSelection(); }}><span>⌂</span>推荐</button>
         <button className={activeTab === "favorite" ? "active" : ""} onClick={() => { setActiveTab("favorite"); setSelectedMeal("全部"); }}><span>★</span>收藏{favorites.length > 0 && <b>{favorites.length}</b>}</button>
       </nav>
+
+      {activeTab === "favorite" && selectingFavorites && selectedFavoriteIds.length > 0 && (
+        <button className="batch-remove-button" onClick={removeSelectedFavorites}>取消收藏（{selectedFavoriteIds.length}）</button>
+      )}
 
       {promptOpen && <div className="modal-backdrop" onClick={() => setPromptOpen(false)}>
         <section className="prompt-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
@@ -308,14 +352,14 @@ function App() {
   );
 }
 
-function FoodCard({ item, favorite, onToggleFavorite }) {
+function FoodCard({ item, favorite, onToggleFavorite, selecting, selected, onToggleSelection }) {
   return <article className="food-card">
     <div className="food-image">
       {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>}
       <span className="method-tag">{item.cookingMethod}</span>
     </div>
     <div className="food-copy"><h3>{item.name}</h3><p>{item.summary}</p><div className="ingredient-list">{(item.ingredients || []).slice(0, 3).map((ingredient) => <span key={ingredient}>{ingredient}</span>)}</div></div>
-    <div className="food-footer"><span>适合一岁宝宝 · {item.texture}</span><button className={`favorite-button ${favorite ? "favorite" : ""}`} onClick={() => onToggleFavorite(item)} aria-label={favorite ? "取消收藏" : "收藏菜品"}>{favorite ? "★" : "☆"}</button></div>
+    <div className="food-footer"><span>适合一岁宝宝 · {item.texture}</span>{selecting ? <button className={`favorite-button selection-button ${selected ? "selected" : ""}`} onClick={() => onToggleSelection(item)} aria-label={selected ? "取消选择" : "选择菜品"}>{selected ? "✓" : "○"}</button> : <button className={`favorite-button ${favorite ? "favorite" : ""}`} onClick={() => onToggleFavorite(item)} aria-label={favorite ? "取消收藏" : "收藏菜品"}>{favorite ? "★" : "☆"}</button>}</div>
     <details><summary>查看做法和提示</summary><div className="food-details"><p><strong>做法</strong>{item.method}</p><p><strong>自主进食</strong>{item.fingerFoodAdvice}</p><p><strong>过敏原</strong>{(item.allergens || []).join("、") || "暂无"}</p><p><strong>小提醒</strong>{item.ageAdvice}</p></div></details>
   </article>;
 }
