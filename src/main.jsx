@@ -155,7 +155,7 @@ function App() {
     });
   }
 
-  async function generateMenu(meal = "") {
+  async function generateMenu(meal = "", requestedCount = count) {
     setLoading(meal ? false : true);
     setLoadingMeal(meal);
     try {
@@ -164,7 +164,7 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          count: meal ? Math.max(1, Math.round(count / 4)) : count,
+          count: meal ? Math.max(1, Math.round(requestedCount / 4)) : requestedCount,
           prompt,
           weather,
           meal: meal || undefined,
@@ -241,7 +241,11 @@ function App() {
           <section className="toolbar" aria-label="菜单操作">
             <label className="count-picker">
               <span>今天想看</span>
-              <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
+              <select value={count} onChange={(event) => {
+                const nextCount = Number(event.target.value);
+                setCount(nextCount);
+                generateMenu("", nextCount);
+              }} disabled={loading}>
                 {COUNTS.map((value) => <option key={value} value={value}>{value} 道菜</option>)}
               </select>
             </label>
