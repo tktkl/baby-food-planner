@@ -214,9 +214,9 @@ function App() {
         <header className="top-header">
           <div>
             <p className="eyebrow">今天也要好好吃饭 <span>✦</span></p>
-            <h1>小饭团的辅食</h1>
+            <h1>小桂圆的辅食</h1>
           </div>
-          <div className="mascot" aria-label="小饭团">🍙</div>
+          <div className="mascot" aria-label="小桂圆">🍙</div>
         </header>
 
         <section className="weather-card">
