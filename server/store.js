@@ -122,7 +122,10 @@ export function recentDishNames(promptVersion, batchLimit = 12) {
     try {
       const items = JSON.parse(row.menu_json);
       for (const item of items) {
-        if (item?.name && !names.includes(item.name)) names.push(item.name);
+        if (!item?.name) continue;
+        const mainIngredients = Array.isArray(item.ingredients) ? item.ingredients.slice(0, 2).join("、") : "";
+        const label = mainIngredients ? `${item.name}（${mainIngredients}）` : item.name;
+        if (!names.includes(label)) names.push(label);
       }
     } catch {
       // 单条历史数据损坏时忽略，不影响后续生成。

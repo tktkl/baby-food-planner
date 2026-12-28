@@ -52,7 +52,7 @@ const PROHIBITED_BENEFIT_TERMS = [
   "丁香", "砂仁", "藿香", "莱菔子", "蒲公英", "马齿苋", "鱼腥草", "胖大海",
 ];
 
-const SYSTEM_PROMPT = "你是一位熟悉婴幼儿辅食、中国家庭烹饪和中医儿科食养思路的营养顾问。严格遵守用户给出的年龄、食材安全和餐次要求。午餐必须包含适合一岁宝宝的软烂主食，并和蛋白质、蔬菜组成完整搭配。中医食养只作为食材搭配和妈妈熟悉的表达方式，必须以现代婴幼儿营养要求为底线：只使用常见普通食材和少量药食同源食材，不得推荐中药材、中成药、凉茶、偏方或保健品；不得出现治疗、治愈、去火、降火、长高、增高、疗效等表述；不得因为食养标签让宝宝忌口蛋、肉、奶等生长必需食物；蜂蜜一岁以内不吃，坚果必须磨粉，红枣必须去核。";
+const SYSTEM_PROMPT = "你是一位熟悉婴幼儿辅食、中国家庭烹饪和中医儿科食养思路的营养顾问。严格遵守用户给出的年龄、食材安全和餐次要求。午餐必须包含适合一岁宝宝的软烂主食，并和蛋白质、蔬菜组成完整搭配。文中提到的食材只是示例，不是固定配方；注意蛋白质、主食、蔬菜、水果和做法的轮换与多样性，不要把鸡蛋、鸡肉等当成每餐必选，也不要每份早餐都放鸡蛋。中医食养只作为食材搭配和妈妈熟悉的表达方式，必须以现代婴幼儿营养要求为底线：只使用常见普通食材和少量药食同源食材，不得推荐中药材、中成药、凉茶、偏方或保健品；不得出现治疗、治愈、去火、降火、长高、增高、疗效等表述；不得因为食养标签让宝宝忌口蛋、肉、奶等生长必需食物；蜂蜜一岁以内不吃，坚果必须磨粉，红枣必须去核。";
 
 const FIELD_REQUIREMENTS = `食养字段要求：
 - benefitTags：1 个主要食养方向，最多增加 1 个次要方向，只能从「养脾胃、清内火、追身高、补铁、好消化、增食欲」中选择，格式为 {"label":"养脾胃","subtitle":"软烂好消化","type":"digestive"}。
@@ -98,7 +98,20 @@ function sanitizeBenefitText(value, fallback) {
 }
 
 export function normalizeBenefit(item) {
+  const toStringArray = (value) => {
+    if (Array.isArray(value)) {
+      return value
+        .map((entry) => (typeof entry === "string" ? entry.trim() : String(entry ?? "").trim()))
+        .filter(Boolean);
+    }
+    if (typeof value === "string") {
+      return value.split(/[、,，;；\s]+/).map((entry) => entry.trim()).filter(Boolean);
+    }
+    return [];
+  };
   const meal = normalizeMeal(item.meal);
+  const ingredients = toStringArray(item.ingredients);
+  const allergens = toStringArray(item.allergens);
   const fallbackLabel = MEAL_DEFAULT_BENEFIT[meal] || "养脾胃";
   const labels = [];
   for (const tag of Array.isArray(item.benefitTags) ? item.benefitTags : []) {
@@ -122,10 +135,12 @@ export function normalizeBenefit(item) {
   const nutritionHighlights = rawHighlights.length
     ? [...new Set(rawHighlights)].slice(0, 3)
     : primary.highlights;
-  const summaryFallback = `${(item.ingredients || []).slice(0, 2).join("、") || "当季食材"}搭配，${primary.subtitle}，适合作为一岁宝宝日常食养参考。`;
+  const summaryFallback = `${ingredients.slice(0, 2).join("、") || "当季食材"}搭配，${primary.subtitle}，适合作为一岁宝宝日常食养参考。`;
   return {
     ...item,
     meal,
+    ingredients,
+    allergens,
     benefitTags,
     nutritionHighlights,
     benefitSummary: sanitizeBenefitText(item.benefitSummary, summaryFallback),
@@ -142,7 +157,7 @@ function createMenuPrompt({ prompt, count, weather, meal, existingMenu }) {
 }
 
 function createBatchPrompt({ prompt, weather, existingNames }) {
-  return `${prompt}\n\n当前环境：湖南长沙，${weather.season}，${weather.condition}，${weather.temperature ?? "未知"}℃。当季食材参考：${weather.seasonalIngredients}。\n预热批次：请生成一份完整的一日菜单，共 10 道菜，必须包含早餐 2 道、午餐 4 道、下午水果加餐 1 道、晚餐 3 道。\n午餐必须有软烂主食、肉类或鱼类、蔬菜；晚餐清淡好消化，尽量不安排肉类。\n近期已有菜名（请避免重复）：${JSON.stringify(existingNames || [])}\n\n${FIELD_REQUIREMENTS}`;
+  return `${prompt}\n\n当前环境：湖南长沙，${weather.season}，${weather.condition}，${weather.temperature ?? "未知"}℃。当季食材参考：${weather.seasonalIngredients}。\n预热批次：请生成一份完整的一日菜单，共 10 道菜，必须包含早餐 2 道、午餐 4 道、下午水果加餐 1 道、晚餐 3 道。\n同批次内菜名和主要食材不要重复；主食、蛋白质、蔬菜和做法要轮换，鸡蛋只是可选蛋白示例，不必每顿出现。午餐必须有软烂主食、肉类或鱼类、蔬菜；晚餐清淡好消化，尽量不安排肉类。\n近期已有菜名和主要食材（请避开菜名和主要食材组合，不要换汤不换药）：${JSON.stringify(existingNames || [])}\n\n${FIELD_REQUIREMENTS}`;
 }
 
 function parseMenuContent(content) {
