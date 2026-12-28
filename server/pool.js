@@ -136,7 +136,7 @@ export function ensureStock(mode = "low") {
     create = Math.max(0, POOL_CONFIG.target - total);
   }
   for (let index = 0; index < create; index += 1) createJob(version);
-  if (create > 0) scheduleWorker();
+  scheduleWorker();
   return create;
 }
 
