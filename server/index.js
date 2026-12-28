@@ -110,7 +110,6 @@ async function requestChat(prompt) {
     body: JSON.stringify({
       model: config.chatModel,
       temperature: 0.8,
-      response_format: { type: "json_object" },
       messages: [
         {
           role: "system",
