@@ -1,0 +1,319 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+
+const DEFAULT_PROMPT = `请为一岁宝宝设计一天的辅食菜单，包含早餐、午餐、下午三点水果加餐和晚餐。
+
+要求：
+1. 满足一岁宝宝生长发育所需，关注食材种类丰富和营养搭配。
+2. 参考中国居民膳食建议、卫健委相关建议和世界卫生组织婴幼儿喂养建议。
+3. 早餐简单、有营养，包含鸡蛋类食物。
+4. 午餐营养均衡，包含肉类或鱼类，并适合自主进食训练。
+5. 晚餐清淡、好消化，尽量不安排肉类，避免积食。
+6. 结合湖南长沙当天的天气、季节和当地当季蔬菜水果。
+7. 烹饪方式尽量使用蒸、煮、炖、焖，少用煎炒。
+8. 兼顾口味，让宝宝容易接受。
+9. 所有食材都要处理成一岁宝宝适合的软烂程度。
+10. 避免整颗坚果、过硬食物、容易噎住的食物和高盐高糖调味。
+11. 每道菜输出菜名、餐次、食材、做法、口感、自主进食建议、过敏原和适龄提示。`;
+
+const MEALS = ["早餐", "午餐", "下午水果加餐", "晚餐"];
+const COUNTS = [4, 6, 8, 10];
+const STORAGE = {
+  prompt: "baby-food-prompt",
+  menu: "baby-food-current-menu",
+  favorites: "baby-food-favorites",
+  tab: "baby-food-active-tab",
+};
+
+const sampleMenu = [
+  {
+    id: "breakfast-pumpkin-egg",
+    meal: "早餐",
+    name: "南瓜蒸蛋",
+    summary: "软嫩香甜，早餐吃起来很舒服",
+    ingredients: ["鸡蛋", "南瓜"],
+    method: "南瓜蒸软后压泥，和蛋液及温水混合，隔水蒸熟。",
+    texture: "软嫩",
+    fingerFoodAdvice: "蒸好后切成小块，方便宝宝用勺子或手抓取。",
+    allergens: ["鸡蛋"],
+    ageAdvice: "确认宝宝已经分别尝试过鸡蛋和南瓜。",
+    cookingMethod: "蒸",
+    imagePrompt: "一岁宝宝辅食南瓜蒸蛋，真实食物摄影，浅色餐盘，温暖自然光",
+    imageUrl: null,
+  },
+  {
+    id: "lunch-chicken-balls",
+    meal: "午餐",
+    name: "南瓜鸡肉小丸子",
+    summary: "软嫩易抓握，适合自主进食练习",
+    ingredients: ["鸡胸肉", "南瓜", "西兰花"],
+    method: "鸡肉剁碎后与南瓜泥混合，做成小丸子，和西兰花一起蒸熟。",
+    texture: "软嫩",
+    fingerFoodAdvice: "做成宝宝手指可抓握的大小，确认中心完全熟透。",
+    allergens: [],
+    ageAdvice: "鸡肉和西兰花都需要切碎或蒸到足够软。",
+    cookingMethod: "蒸",
+    imagePrompt: "适合一岁宝宝的南瓜鸡肉小丸子，真实食物摄影，明亮自然光",
+    imageUrl: null,
+  },
+  {
+    id: "snack-banana-pear",
+    meal: "下午水果加餐",
+    name: "香蕉蒸梨泥",
+    summary: "细腻香甜，帮助补充当季水果",
+    ingredients: ["香蕉", "梨"],
+    method: "梨蒸软后压成泥，加入熟透香蕉一起搅拌。",
+    texture: "细腻",
+    fingerFoodAdvice: "也可以把软梨切成粗条，让宝宝练习抓握。",
+    allergens: [],
+    ageAdvice: "水果去皮去核，观察宝宝是否有过敏反应。",
+    cookingMethod: "蒸",
+    imagePrompt: "一岁宝宝水果加餐香蕉蒸梨泥，真实食物摄影，柔和奶油色背景",
+    imageUrl: null,
+  },
+  {
+    id: "dinner-broccoli-noodles",
+    meal: "晚餐",
+    name: "西兰花山药软面",
+    summary: "清淡软糯，晚上吃好消化",
+    ingredients: ["西兰花", "山药", "宝宝面条"],
+    method: "山药煮软压泥，西兰花切碎煮熟，加入面条煮到软烂。",
+    texture: "软糯",
+    fingerFoodAdvice: "面条剪短，西兰花切成很小的软碎粒。",
+    allergens: ["小麦"],
+    ageAdvice: "面条煮到容易用舌头压碎的程度。",
+    cookingMethod: "煮",
+    imagePrompt: "一岁宝宝晚餐西兰花山药软面，真实食物摄影，温暖家庭餐桌光线",
+    imageUrl: null,
+  },
+];
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStorage(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function App() {
+  const [activeTab, setActiveTab] = useState(() => localStorage.getItem(STORAGE.tab) || "recommend");
+  const [prompt, setPrompt] = useState(() => localStorage.getItem(STORAGE.prompt) || DEFAULT_PROMPT);
+  const [menu, setMenu] = useState(() => readStorage(STORAGE.menu, sampleMenu));
+  const [favorites, setFavorites] = useState(() => readStorage(STORAGE.favorites, []));
+  const [count, setCount] = useState(8);
+  const [weather, setWeather] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingMeal, setLoadingMeal] = useState("");
+  const [notice, setNotice] = useState("");
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [draftPrompt, setDraftPrompt] = useState(prompt);
+  const [selectedMeal, setSelectedMeal] = useState("全部");
+
+  useEffect(() => {
+    saveStorage(STORAGE.menu, menu);
+  }, [menu]);
+
+  useEffect(() => {
+    saveStorage(STORAGE.favorites, favorites);
+  }, [favorites]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE.tab, activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    fetch("/api/weather")
+      .then((response) => response.json())
+      .then(setWeather)
+      .catch(() => setWeather({ city: "长沙", condition: "今天也要好好吃饭", season: "当季" }));
+  }, []);
+
+  const favoriteIds = useMemo(() => new Set(favorites.map((item) => item.id)), [favorites]);
+  const visibleItems = activeTab === "favorite" ? favorites : menu;
+  const filteredItems = selectedMeal === "全部" ? visibleItems : visibleItems.filter((item) => item.meal === selectedMeal);
+
+  function showNotice(message) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 3200);
+  }
+
+  function toggleFavorite(item) {
+    setFavorites((current) => {
+      if (current.some((favorite) => favorite.id === item.id)) {
+        showNotice("已取消收藏");
+        return current.filter((favorite) => favorite.id !== item.id);
+      }
+      showNotice("已收藏这道菜");
+      return [...current, item];
+    });
+  }
+
+  async function generateMenu(meal = "") {
+    setLoading(meal ? false : true);
+    setLoadingMeal(meal);
+    try {
+      const endpoint = meal ? "/api/menu/refresh" : "/api/menu/generate";
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          count: meal ? Math.max(1, Math.round(count / 4)) : count,
+          prompt,
+          weather,
+          meal: meal || undefined,
+          existingMenu: menu,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "生成失败");
+      const nextMenu = meal ? [...menu.filter((item) => item.meal !== meal), ...result.menu] : result.menu;
+      setMenu(nextMenu);
+      generateImages(result.menu);
+      showNotice(meal ? `${meal}已换一批` : "今天的菜单准备好了");
+    } catch (error) {
+      showNotice(error.message || "暂时生成失败，请稍后重试");
+    } finally {
+      setLoading(false);
+      setLoadingMeal("");
+    }
+  }
+
+  async function generateImages(items) {
+    await Promise.allSettled(items.map(async (item) => {
+      if (!item.imagePrompt) return;
+      const response = await fetch("/api/images/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imagePrompt: item.imagePrompt }),
+      });
+      if (!response.ok) return;
+      const result = await response.json();
+      if (!result.imageUrl) return;
+      setMenu((current) => current.map((currentItem) => currentItem.id === item.id ? { ...currentItem, imageUrl: result.imageUrl } : currentItem));
+      setFavorites((current) => current.map((favorite) => favorite.id === item.id ? { ...favorite, imageUrl: result.imageUrl } : favorite));
+    }));
+  }
+
+  function savePrompt() {
+    setPrompt(draftPrompt);
+    localStorage.setItem(STORAGE.prompt, draftPrompt);
+    setPromptOpen(false);
+    showNotice("提示词已保存");
+  }
+
+  return (
+    <div className="app-shell">
+      <main className="page-content">
+        <header className="top-header">
+          <div>
+            <p className="eyebrow">今天也要好好吃饭 <span>✦</span></p>
+            <h1>小饭团的辅食</h1>
+          </div>
+          <div className="mascot" aria-label="小饭团">🍙</div>
+        </header>
+
+        <section className="weather-card">
+          <div className="weather-icon">☁️</div>
+          <div>
+            <strong>{weather?.city || "长沙"} · {weather?.condition || "正在看天气"}</strong>
+            <span>{weather?.temperature != null ? `${weather.temperature}℃ · ` : ""}{weather?.season || "当季食材"}推荐</span>
+          </div>
+          <span className="weather-leaf">🌿</span>
+        </section>
+
+        <section className="welcome-card">
+          <div>
+            <span className="welcome-label">今日小贴士</span>
+            <h2>一口一口，吃出好身体</h2>
+            <p>蒸煮为主，软软的更适合宝宝。</p>
+          </div>
+          <div className="welcome-art">🥕</div>
+        </section>
+
+        {activeTab === "recommend" && (
+          <section className="toolbar" aria-label="菜单操作">
+            <label className="count-picker">
+              <span>今天想看</span>
+              <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
+                {COUNTS.map((value) => <option key={value} value={value}>{value} 道菜</option>)}
+              </select>
+            </label>
+            <button className="soft-button" onClick={() => generateMenu()} disabled={loading}>
+              <span className={loading ? "spin" : ""}>&#8635;</span> {loading ? "准备中" : "换一批"}
+            </button>
+            <button className="prompt-button" onClick={() => { setDraftPrompt(prompt); setPromptOpen(true); }} aria-label="编辑提示词">&#9998;</button>
+          </section>
+        )}
+
+        <div className="meal-filter" role="tablist" aria-label="按餐次筛选">
+          {["全部", ...MEALS].map((meal) => (
+            <button key={meal} className={selectedMeal === meal ? "active" : ""} onClick={() => setSelectedMeal(meal)}>{meal}</button>
+          ))}
+        </div>
+
+        {activeTab === "favorite" && favorites.length === 0 ? (
+          <section className="empty-state">
+            <div>⭐</div>
+            <h2>还没有收藏的菜</h2>
+            <p>看到喜欢的菜，点一下卡片底部的小星星吧。</p>
+            <button className="primary-button" onClick={() => setActiveTab("recommend")}>去逛逛推荐</button>
+          </section>
+        ) : (
+          <section className="menu-list">
+            {(activeTab === "recommend" ? MEALS : [selectedMeal === "全部" ? "收藏的菜" : selectedMeal]).map((meal) => {
+              const items = activeTab === "recommend" ? filteredItems.filter((item) => item.meal === meal) : filteredItems;
+              if (!items.length) return null;
+              return (
+                <div className="meal-section" key={meal}>
+                  <div className="meal-heading">
+                    <div><span className="meal-dot">{meal === "早餐" ? "☀️" : meal === "午餐" ? "🍱" : meal === "下午水果加餐" ? "🍓" : "🌙"}</span><h2>{meal}</h2></div>
+                    {activeTab === "recommend" && <button onClick={() => generateMenu(meal)} disabled={loadingMeal === meal}>{loadingMeal === meal ? "准备中" : "换一批"} ↻</button>}
+                  </div>
+                  <div className="cards">
+                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} />)}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+      </main>
+
+      <nav className="bottom-nav" aria-label="底部导航">
+        <button className={activeTab === "recommend" ? "active" : ""} onClick={() => { setActiveTab("recommend"); setSelectedMeal("全部"); }}><span>⌂</span>推荐</button>
+        <button className={activeTab === "favorite" ? "active" : ""} onClick={() => { setActiveTab("favorite"); setSelectedMeal("全部"); }}><span>★</span>收藏{favorites.length > 0 && <b>{favorites.length}</b>}</button>
+      </nav>
+
+      {promptOpen && <div className="modal-backdrop" onClick={() => setPromptOpen(false)}>
+        <section className="prompt-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+          <div className="modal-title"><div><span className="eyebrow">让菜单更懂你</span><h2>编辑提示词</h2></div><button onClick={() => setPromptOpen(false)}>×</button></div>
+          <textarea value={draftPrompt} onChange={(event) => setDraftPrompt(event.target.value)} />
+          <div className="modal-actions"><button className="text-button" onClick={() => setDraftPrompt(DEFAULT_PROMPT)}>恢复默认</button><button className="primary-button" onClick={savePrompt}>保存提示词</button></div>
+        </section>
+      </div>}
+
+      {notice && <div className="notice">{notice}</div>}
+    </div>
+  );
+}
+
+function FoodCard({ item, favorite, onToggleFavorite }) {
+  return <article className="food-card">
+    <div className="food-image">
+      {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>}
+      <span className="method-tag">{item.cookingMethod}</span>
+    </div>
+    <div className="food-copy"><h3>{item.name}</h3><p>{item.summary}</p><div className="ingredient-list">{(item.ingredients || []).slice(0, 3).map((ingredient) => <span key={ingredient}>{ingredient}</span>)}</div></div>
+    <div className="food-footer"><span>适合一岁宝宝 · {item.texture}</span><button className={`favorite-button ${favorite ? "favorite" : ""}`} onClick={() => onToggleFavorite(item)} aria-label={favorite ? "取消收藏" : "收藏菜品"}>{favorite ? "★" : "☆"}</button></div>
+    <details><summary>查看做法和提示</summary><div className="food-details"><p><strong>做法</strong>{item.method}</p><p><strong>自主进食</strong>{item.fingerFoodAdvice}</p><p><strong>过敏原</strong>{(item.allergens || []).join("、") || "暂无"}</p><p><strong>小提醒</strong>{item.ageAdvice}</p></div></details>
+  </article>;
+}
+
+createRoot(document.getElementById("root")).render(<App />);
