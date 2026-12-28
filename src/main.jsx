@@ -14,6 +14,34 @@ const DEFAULT_PROMPT = `请为一岁宝宝设计一天的辅食菜单，包含�
 7. 烹饪方式尽量使用蒸、煮、炖、焖，少用煎炒。
 8. 兼顾口味，让宝宝容易接受。
 9. 所有食材都要处理成一岁宝宝适合的软烂程度。
+10. 避免整颗坚果、过硬食物、容易噎住的食物和高盐高糖调味；蜂蜜一岁以内不吃，坚果必须磨粉，红枣必须去核。
+11. 每道菜输出菜名、餐次、食材、做法、口感、自主进食建议、过敏原和适龄提示，并明确主食类食材。
+
+食养方向要求：
+1. 每道菜选择 1 个主要食养方向，最多增加 1 个次要方向。可选方向：养脾胃、清内火、追身高、补铁、好消化、增食欲。
+2. “养脾胃”落实为软烂、清淡、易消化和合理主食搭配，可选山药、小米、南瓜、莲子（去芯煮烂）、少量芡实、少量红枣（去核）。
+3. “清内火”落实为清淡、补水、应季蔬果和少油少盐，可选熟白萝卜、冬瓜、蒸梨、少量百合、少量绿豆煮烂；一岁宝宝仍以温热熟食为主，不能长期吃寒凉生冷。
+4. “追身高”落实为蛋白质、钙、铁、锌和维生素 D 相关食物搭配，如山药、黑豆（煮烂）、黑芝麻或核桃（磨粉）、鲈鱼、鸡蛋、奶、豆腐、深色蔬菜；表述为“支持骨骼生长所需营养”，不承诺长高。
+5. “补铁”优先红肉、蛋黄、少量猪肝（每周少量）、黑木耳（切碎）、少量红枣，搭配富含维生素 C 的蔬果。
+6. “好消化”优先小米、山药、南瓜、熟白萝卜、少量山楂，做法软烂、蒸煮为主。
+7. “增食欲”可用少量山楂、陈皮，以及番茄、南瓜、玉米、红枣（少量），通过颜色和天然味道增加食欲。
+8. 中医儿科食养只作为食材搭配和妈妈熟悉的表达方式，现代营养要求优先，不能因为食养标签让宝宝忌口蛋、肉、奶等生长必需食物。
+9. 只使用普通食材和少量药食同源食材，可用名单：山药、莲子、芡实、红枣、山楂、陈皮、黑芝麻、核桃、百合、绿豆、赤小豆、薏苡仁、枸杞。不得推荐中药材、中成药、凉茶、偏方或保健品。
+10. 每道菜必须输出 benefitTags（1 个主要方向，最多 1 个次要方向）、nutritionHighlights（1 到 3 个营养重点）、benefitSummary（一句具体说明）、tcmPrinciple（一句中医儿科食养思路）。
+11. 不使用治疗、治愈、去火、降火、长高、增高、疗效等表述。`;
+
+const LEGACY_PROMPT_WITH_LUNCH_STAPLE = `请为一岁宝宝设计一天的辅食菜单，包含早餐、午餐、下午三点水果加餐和晚餐。
+
+要求：
+1. 满足一岁宝宝生长发育所需，关注食材种类丰富和营养搭配。
+2. 参考中国居民膳食建议、卫健委相关建议和世界卫生组织婴幼儿喂养建议。
+3. 早餐简单、有营养，包含鸡蛋类食物。
+4. 午餐必须包含一份主食，搭配肉类或鱼类和至少一种蔬菜，形成主食、蛋白质和蔬菜的完整搭配，并适合自主进食训练。主食优先选择软饭、粥、面条、土豆、红薯、南瓜等适合一岁宝宝的软烂食物，不能只推荐肉菜或蔬菜。
+5. 晚餐清淡、好消化，尽量不安排肉类，避免积食，仍要根据需要搭配软烂主食和蔬菜。
+6. 结合湖南长沙当天的天气、季节和当地当季蔬菜水果。
+7. 烹饪方式尽量使用蒸、煮、炖、焖，少用煎炒。
+8. 兼顾口味，让宝宝容易接受。
+9. 所有食材都要处理成一岁宝宝适合的软烂程度。
 10. 避免整颗坚果、过硬食物、容易噎住的食物和高盐高糖调味。
 11. 每道菜输出菜名、餐次、食材、做法、口感、自主进食建议、过敏原和适龄提示，并明确主食类食材。`;
 
@@ -26,12 +54,58 @@ const STORAGE = {
   tab: "baby-food-active-tab",
 };
 
+const BENEFIT_META = {
+  养脾胃: { type: "digestive", subtitle: "软烂好消化", tcmPrinciple: "用山药、小米、南瓜等温和食材，做到软烂、清淡、好消化。", highlights: ["温和易消化", "软烂主食"] },
+  清内火: { type: "cooling", subtitle: "清淡补水", tcmPrinciple: "用熟白萝卜、冬瓜、蒸梨等清淡食材，搭配应季蔬果，少油少盐。", highlights: ["清淡补水", "应季蔬果"] },
+  追身高: { type: "growth", subtitle: "骨骼生长营养", tcmPrinciple: "用山药、黑豆、黑芝麻、鱼蛋奶等食材，搭配蛋白质和矿物质。", highlights: ["优质蛋白", "钙", "铁"] },
+  补铁: { type: "iron", subtitle: "铁和优质蛋白", tcmPrinciple: "用红肉、蛋黄、少量猪肝搭配富含维生素 C 的蔬菜水果。", highlights: ["铁", "优质蛋白"] },
+  好消化: { type: "easy", subtitle: "软嫩易入口", tcmPrinciple: "用小米、山药、南瓜等软烂食材，蒸煮为主，吃起来更舒服。", highlights: ["软烂", "蒸煮"] },
+  增食欲: { type: "appetite", subtitle: "色香味更丰富", tcmPrinciple: "用番茄、南瓜、少量山楂等天然食材，通过颜色和口感增加食欲。", highlights: ["天然味道", "色彩丰富"] },
+};
+
+const MEAL_DEFAULT_BENEFIT = {
+  早餐: "养脾胃",
+  午餐: "追身高",
+  下午水果加餐: "清内火",
+  晚餐: "好消化",
+};
+
+function normalizeFoodItem(item) {
+  const fallbackLabel = MEAL_DEFAULT_BENEFIT[item.meal] || "养脾胃";
+  const labels = [];
+  for (const tag of Array.isArray(item.benefitTags) ? item.benefitTags : []) {
+    const label = typeof tag === "string" ? tag : tag?.label;
+    if (BENEFIT_META[label] && !labels.includes(label)) labels.push(label);
+    if (labels.length === 2) break;
+  }
+  if (!labels.length) labels.push(fallbackLabel);
+  const primary = BENEFIT_META[labels[0]];
+  const rawHighlights = Array.isArray(item.nutritionHighlights)
+    ? item.nutritionHighlights
+      .filter((entry) => typeof entry === "string" && entry.trim())
+      .map((entry) => entry.trim())
+    : [];
+  return {
+    ...item,
+    benefitTags: labels.map((label) => ({
+      label,
+      subtitle: BENEFIT_META[label].subtitle,
+      type: BENEFIT_META[label].type,
+    })),
+    nutritionHighlights: rawHighlights.length
+      ? [...new Set(rawHighlights)].slice(0, 3)
+      : primary.highlights,
+    benefitSummary: item.benefitSummary || `${primary.subtitle}，适合作为一岁宝宝日常食养参考。`,
+    tcmPrinciple: item.tcmPrinciple || primary.tcmPrinciple,
+  };
+}
+
 function getInitialPrompt() {
   const savedPrompt = localStorage.getItem(STORAGE.prompt);
+  if (!savedPrompt) return DEFAULT_PROMPT;
   const legacyLunchRule = "午餐营养均衡，包含肉类或鱼类，并适合自主进食训练";
-  if (!savedPrompt || (savedPrompt.includes(legacyLunchRule) && !savedPrompt.includes("午餐必须包含一份主食"))) {
-    return DEFAULT_PROMPT;
-  }
+  if (savedPrompt.includes(legacyLunchRule) && !savedPrompt.includes("午餐必须包含一份主食")) return DEFAULT_PROMPT;
+  if (savedPrompt.trim() === LEGACY_PROMPT_WITH_LUNCH_STAPLE.trim()) return DEFAULT_PROMPT;
   return savedPrompt;
 }
 
@@ -49,6 +123,10 @@ const sampleMenu = [
     ageAdvice: "确认宝宝已经分别尝试过鸡蛋和南瓜。",
     cookingMethod: "蒸",
     imagePrompt: "一岁宝宝辅食南瓜蒸蛋，真实食物摄影，浅色餐盘，温暖自然光",
+    benefitTags: [{ label: "养脾胃", subtitle: "软烂好消化", type: "digestive" }],
+    nutritionHighlights: ["优质蛋白", "β-胡萝卜素"],
+    benefitSummary: "南瓜和鸡蛋口感软嫩，清淡好消化，适合作为早餐。",
+    tcmPrinciple: "南瓜性温味甘，搭配鸡蛋做成蒸蛋，软烂好消化。",
     imageUrl: null,
   },
   {
@@ -64,6 +142,13 @@ const sampleMenu = [
     ageAdvice: "鸡肉和西兰花都需要切碎或蒸到足够软。",
     cookingMethod: "蒸",
     imagePrompt: "适合一岁宝宝的南瓜鸡肉小丸子，真实食物摄影，明亮自然光",
+    benefitTags: [
+      { label: "追身高", subtitle: "骨骼生长营养", type: "growth" },
+      { label: "补铁", subtitle: "铁和优质蛋白", type: "iron" },
+    ],
+    nutritionHighlights: ["优质蛋白", "铁", "锌"],
+    benefitSummary: "鸡肉提供优质蛋白和铁、锌，南瓜增加甜味和胡萝卜素，适合作为午餐。",
+    tcmPrinciple: "鸡肉搭配南瓜做成软丸子，帮助补充生长所需营养。",
     imageUrl: null,
   },
   {
@@ -79,6 +164,10 @@ const sampleMenu = [
     ageAdvice: "水果去皮去核，观察宝宝是否有过敏反应。",
     cookingMethod: "蒸",
     imagePrompt: "一岁宝宝水果加餐香蕉蒸梨泥，真实食物摄影，柔和奶油色背景",
+    benefitTags: [{ label: "清内火", subtitle: "清淡补水", type: "cooling" }],
+    nutritionHighlights: ["补水", "膳食纤维"],
+    benefitSummary: "蒸梨和香蕉含水量高，口感细腻，适合作为下午水果加餐。",
+    tcmPrinciple: "梨蒸熟后清润补水，搭配香蕉口感软甜，适合干燥时作为加餐。",
     imageUrl: null,
   },
   {
@@ -94,6 +183,13 @@ const sampleMenu = [
     ageAdvice: "面条煮到容易用舌头压碎的程度。",
     cookingMethod: "煮",
     imagePrompt: "一岁宝宝晚餐西兰花山药软面，真实食物摄影，温暖家庭餐桌光线",
+    benefitTags: [
+      { label: "好消化", subtitle: "软嫩易入口", type: "easy" },
+      { label: "养脾胃", subtitle: "软烂好消化", type: "digestive" },
+    ],
+    nutritionHighlights: ["软烂主食", "膳食纤维"],
+    benefitSummary: "山药和面条煮到软烂，西兰花切碎，晚上吃清淡好消化。",
+    tcmPrinciple: "山药搭配软面和西兰花，做法清淡，适合晚餐。",
     imageUrl: null,
   },
 ];
@@ -114,8 +210,8 @@ function saveStorage(key, value) {
 function App() {
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem(STORAGE.tab) || "recommend");
   const [prompt, setPrompt] = useState(getInitialPrompt);
-  const [menu, setMenu] = useState(() => readStorage(STORAGE.menu, sampleMenu));
-  const [favorites, setFavorites] = useState(() => readStorage(STORAGE.favorites, []));
+  const [menu, setMenu] = useState(() => readStorage(STORAGE.menu, sampleMenu).map(normalizeFoodItem));
+  const [favorites, setFavorites] = useState(() => readStorage(STORAGE.favorites, []).map(normalizeFoodItem));
   const [count, setCount] = useState(8);
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -206,9 +302,10 @@ function App() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "生成失败");
-      const nextMenu = meal ? [...menu.filter((item) => item.meal !== meal), ...result.menu] : result.menu;
+      const nextItems = result.menu.map(normalizeFoodItem);
+      const nextMenu = meal ? [...menu.filter((item) => item.meal !== meal), ...nextItems] : nextItems;
       setMenu(nextMenu);
-      generateImages(result.menu);
+      generateImages(nextItems);
       showNotice(meal ? `${meal}已换一批` : "今天的菜单准备好了");
     } catch (error) {
       showNotice(error.message || "暂时生成失败，请稍后重试");
@@ -367,9 +464,22 @@ function FoodCard({ item, favorite, onToggleFavorite, selecting, selected, onTog
       {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>}
       <span className="method-tag">{item.cookingMethod}</span>
     </div>
-    <div className="food-copy"><h3>{item.name}</h3><p>{item.summary}</p><div className="ingredient-list">{(item.ingredients || []).slice(0, 3).map((ingredient) => <span key={ingredient}>{ingredient}</span>)}</div></div>
+    <div className="food-copy">
+      <h3>{item.name}</h3>
+      <p>{item.summary}</p>
+      <div className="benefit-box">
+        <div className="benefit-head">
+          <span className="benefit-label">食养方向</span>
+          <div className="benefit-tags">
+            {item.benefitTags.map((tag, index) => <span className={`benefit-tag ${index === 0 ? "primary" : "secondary"}`} key={tag.label}><strong>{tag.label}</strong><small>{tag.subtitle}</small></span>)}
+          </div>
+        </div>
+        <p className="nutrition-line"><span className="benefit-label">营养重点</span>{item.nutritionHighlights.join(" · ")}</p>
+      </div>
+      <div className="ingredient-list">{(item.ingredients || []).slice(0, 3).map((ingredient) => <span key={ingredient}>{ingredient}</span>)}</div>
+    </div>
     <div className="food-footer"><span>适合一岁宝宝 · {item.texture}</span>{selecting ? <button className={`favorite-button selection-button ${selected ? "selected" : ""}`} onClick={() => onToggleSelection(item)} aria-label={selected ? "取消选择" : "选择菜品"}>{selected ? "✓" : "○"}</button> : <button className={`favorite-button ${favorite ? "favorite" : ""}`} onClick={() => onToggleFavorite(item)} aria-label={favorite ? "取消收藏" : "收藏菜品"}>{favorite ? "★" : "☆"}</button>}</div>
-    <details><summary>查看做法和提示</summary><div className="food-details"><p><strong>做法</strong>{item.method}</p><p><strong>自主进食</strong>{item.fingerFoodAdvice}</p><p><strong>过敏原</strong>{(item.allergens || []).join("、") || "暂无"}</p><p><strong>小提醒</strong>{item.ageAdvice}</p></div></details>
+    <details><summary>查看做法和提示</summary><div className="food-details"><p><strong>做法</strong>{item.method}</p><p><strong>食养说明</strong>{item.benefitSummary}</p><p><strong>中医食养思路</strong>{item.tcmPrinciple}</p><p><strong>自主进食</strong>{item.fingerFoodAdvice}</p><p><strong>过敏原</strong>{(item.allergens || []).join("、") || "暂无"}</p><p><strong>小提醒</strong>{item.ageAdvice}</p></div></details>
   </article>;
 }
 
