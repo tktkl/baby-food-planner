@@ -1,34 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { DEFAULT_PROMPT } from "../server/default-prompt.js";
 import "./styles.css";
-
-const DEFAULT_PROMPT = `请为一岁宝宝设计一天的辅食菜单，包含早餐、午餐、下午三点水果加餐和晚餐。
-
-要求：
-1. 满足一岁宝宝生长发育所需，关注食材种类丰富和营养搭配。
-2. 参考中国居民膳食建议、卫健委相关建议和世界卫生组织婴幼儿喂养建议。
-3. 早餐简单、有营养，包含鸡蛋类食物。
-4. 午餐必须包含一份主食，搭配肉类或鱼类和至少一种蔬菜，形成主食、蛋白质和蔬菜的完整搭配，并适合自主进食训练。主食优先选择软饭、粥、面条、土豆、红薯、南瓜等适合一岁宝宝的软烂食物，不能只推荐肉菜或蔬菜。
-5. 晚餐清淡、好消化，尽量不安排肉类，避免积食，仍要根据需要搭配软烂主食和蔬菜。
-6. 结合湖南长沙当天的天气、季节和当地当季蔬菜水果。
-7. 烹饪方式尽量使用蒸、煮、炖、焖，少用煎炒。
-8. 兼顾口味，让宝宝容易接受。
-9. 所有食材都要处理成一岁宝宝适合的软烂程度。
-10. 避免整颗坚果、过硬食物、容易噎住的食物和高盐高糖调味；蜂蜜一岁以内不吃，坚果必须磨粉，红枣必须去核。
-11. 每道菜输出菜名、餐次、食材、做法、口感、自主进食建议、过敏原和适龄提示，并明确主食类食材。
-
-食养方向要求：
-1. 每道菜选择 1 个主要食养方向，最多增加 1 个次要方向。可选方向：养脾胃、清内火、追身高、补铁、好消化、增食欲。
-2. “养脾胃”落实为软烂、清淡、易消化和合理主食搭配，可选山药、小米、南瓜、莲子（去芯煮烂）、少量芡实、少量红枣（去核）。
-3. “清内火”落实为清淡、补水、应季蔬果和少油少盐，可选熟白萝卜、冬瓜、蒸梨、少量百合、少量绿豆煮烂；一岁宝宝仍以温热熟食为主，不能长期吃寒凉生冷。
-4. “追身高”落实为蛋白质、钙、铁、锌和维生素 D 相关食物搭配，如山药、黑豆（煮烂）、黑芝麻或核桃（磨粉）、鲈鱼、鸡蛋、奶、豆腐、深色蔬菜；表述为“支持骨骼生长所需营养”，不承诺长高。
-5. “补铁”优先红肉、蛋黄、少量猪肝（每周少量）、黑木耳（切碎）、少量红枣，搭配富含维生素 C 的蔬果。
-6. “好消化”优先小米、山药、南瓜、熟白萝卜、少量山楂，做法软烂、蒸煮为主。
-7. “增食欲”可用少量山楂、陈皮，以及番茄、南瓜、玉米、红枣（少量），通过颜色和天然味道增加食欲。
-8. 中医儿科食养只作为食材搭配和妈妈熟悉的表达方式，现代营养要求优先，不能因为食养标签让宝宝忌口蛋、肉、奶等生长必需食物。
-9. 只使用普通食材和少量药食同源食材，可用名单：山药、莲子、芡实、红枣、山楂、陈皮、黑芝麻、核桃、百合、绿豆、赤小豆、薏苡仁、枸杞。不得推荐中药材、中成药、凉茶、偏方或保健品。
-10. 每道菜必须输出 benefitTags（1 个主要方向，最多 1 个次要方向）、nutritionHighlights（1 到 3 个营养重点）、benefitSummary（一句具体说明）、tcmPrinciple（一句中医儿科食养思路）。
-11. 不使用治疗、治愈、去火、降火、长高、增高、疗效等表述。`;
 
 const LEGACY_PROMPT_WITH_LUNCH_STAPLE = `请为一岁宝宝设计一天的辅食菜单，包含早餐、午餐、下午三点水果加餐和晚餐。
 
@@ -52,6 +25,7 @@ const STORAGE = {
   menu: "baby-food-current-menu",
   favorites: "baby-food-favorites",
   tab: "baby-food-active-tab",
+  token: "baby-food-admin-token",
 };
 
 const BENEFIT_META = {
@@ -222,14 +196,17 @@ function saveStorage(key, value) {
 function App() {
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem(STORAGE.tab) || "recommend");
   const [prompt, setPrompt] = useState(getInitialPrompt);
+  const [promptVersion, setPromptVersion] = useState(null);
+  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem(STORAGE.token) || "");
   const [menu, setMenu] = useState(() => {
-    const stored = readStorage(STORAGE.menu, sampleMenu);
-    return (Array.isArray(stored) ? stored : sampleMenu).map(normalizeFoodItem);
+    const stored = readStorage(STORAGE.menu, null);
+    return Array.isArray(stored) ? stored.map(normalizeFoodItem) : [];
   });
   const [favorites, setFavorites] = useState(() => {
     const stored = readStorage(STORAGE.favorites, []);
     return (Array.isArray(stored) ? stored : []).map(normalizeFoodItem);
   });
+  const [initialLoading, setInitialLoading] = useState(menu.length === 0);
   const [count, setCount] = useState(8);
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -254,6 +231,47 @@ function App() {
   }, [activeTab]);
 
   useEffect(() => {
+    fetch("/api/settings/prompt")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!result?.prompt) return;
+        setPrompt(result.prompt);
+        setPromptVersion(result.version);
+        setDraftPrompt(result.prompt);
+        localStorage.setItem(STORAGE.prompt, result.prompt);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadInitialMenu() {
+      try {
+        const response = await fetch(`/api/menu/next?count=${count}`);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "菜单获取失败");
+        if (cancelled) return;
+        const items = (result.menu || []).map(normalizeFoodItem);
+        if (items.length) {
+          setMenu(items);
+          setPromptVersion(result.promptVersion ?? null);
+        }
+      } catch {
+        if (cancelled) return;
+        const hadMenu = menu.length > 0;
+        setMenu((current) => (current.length ? current : sampleMenu.map(normalizeFoodItem)));
+        if (!hadMenu) showNotice("后端暂不可用，先展示示例菜单");
+      } finally {
+        if (!cancelled) setInitialLoading(false);
+      }
+    }
+    loadInitialMenu();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     fetch("/api/weather")
       .then((response) => response.json())
       .then(setWeather)
@@ -261,6 +279,7 @@ function App() {
   }, []);
 
   const favoriteIds = useMemo(() => new Set(favorites.map((item) => item.id)), [favorites]);
+  const favoriteNames = useMemo(() => new Set(favorites.map((item) => (item.name || "").trim())), [favorites]);
   const visibleItems = activeTab === "favorite" ? favorites : menu;
   const filteredItems = selectedMeal === "全部" ? visibleItems : visibleItems.filter((item) => item.meal === selectedMeal);
 
@@ -290,10 +309,11 @@ function App() {
   }
 
   function toggleFavorite(item) {
+    const itemName = (item.name || "").trim();
     setFavorites((current) => {
-      if (current.some((favorite) => favorite.id === item.id)) {
+      if (current.some((favorite) => favorite.id === item.id || (favorite.name || "").trim() === itemName)) {
         showNotice("已取消收藏");
-        return current.filter((favorite) => favorite.id !== item.id);
+        return current.filter((favorite) => favorite.id !== item.id && (favorite.name || "").trim() !== itemName);
       }
       showNotice("已收藏这道菜");
       return [...current, item];
@@ -332,19 +352,16 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           count: meal ? Math.max(1, Math.round(requestedCount / 4)) : requestedCount,
-          prompt,
-          weather,
           meal: meal || undefined,
-          existingMenu: menu,
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "生成失败");
-      const nextItems = result.menu.map(normalizeFoodItem);
+      const nextItems = (result.menu || []).map(normalizeFoodItem);
       const nextMenu = meal ? [...menu.filter((item) => item.meal !== meal), ...nextItems] : nextItems;
       setMenu(nextMenu);
-      generateImages(nextItems);
-      showNotice(meal ? `${meal}已换一批` : "今天的菜单准备好了");
+      if (result.promptVersion) setPromptVersion(result.promptVersion);
+      showNotice(meal ? `${meal}已换一批` : result.source === "pool" ? "已经换好一批啦" : "今天的菜单准备好了");
     } catch (error) {
       showNotice(error.message || "暂时生成失败，请稍后重试");
     } finally {
@@ -353,27 +370,24 @@ function App() {
     }
   }
 
-  async function generateImages(items) {
-    await Promise.allSettled(items.map(async (item) => {
-      if (!item.imagePrompt) return;
-      const response = await fetch("/api/images/generate", {
-        method: "POST",
+  async function savePrompt() {
+    try {
+      const response = await fetch("/api/settings/prompt", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imagePrompt: item.imagePrompt }),
+        body: JSON.stringify({ prompt: draftPrompt, token: adminToken }),
       });
-      if (!response.ok) return;
       const result = await response.json();
-      if (!result.imageUrl) return;
-      setMenu((current) => current.map((currentItem) => currentItem.id === item.id ? { ...currentItem, imageUrl: result.imageUrl } : currentItem));
-      setFavorites((current) => current.map((favorite) => favorite.id === item.id ? { ...favorite, imageUrl: result.imageUrl } : favorite));
-    }));
-  }
-
-  function savePrompt() {
-    setPrompt(draftPrompt);
-    localStorage.setItem(STORAGE.prompt, draftPrompt);
-    setPromptOpen(false);
-    showNotice("提示词已保存");
+      if (!response.ok) throw new Error(result.error || "保存失败");
+      setPrompt(draftPrompt);
+      setPromptVersion(result.version);
+      localStorage.setItem(STORAGE.prompt, draftPrompt);
+      sessionStorage.setItem(STORAGE.token, adminToken);
+      setPromptOpen(false);
+      showNotice("提示词已保存，新菜单正在后台准备");
+    } catch (error) {
+      showNotice(error.message || "提示词保存失败");
+    }
   }
 
   return (
@@ -446,7 +460,13 @@ function App() {
           ))}
         </div>
 
-        {activeTab === "favorite" && favorites.length === 0 ? (
+        {activeTab === "recommend" && initialLoading && menu.length === 0 ? (
+          <section className="empty-state">
+            <div>🍚</div>
+            <h2>正在准备今天的菜单</h2>
+            <p>第一次会稍等一下，之后刷新就很快啦。</p>
+          </section>
+        ) : activeTab === "favorite" && favorites.length === 0 ? (
           <section className="empty-state">
             <div>⭐</div>
             <h2>还没有收藏的菜</h2>
@@ -465,7 +485,7 @@ function App() {
                     {activeTab === "recommend" && <button onClick={() => generateMenu(meal)} disabled={loadingMeal === meal}>{loadingMeal === meal ? "准备中" : "换一批"} ↻</button>}
                   </div>
                   <div className="cards">
-                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} onCopyName={copyDishName} selecting={selectingFavorites} selected={selectedFavoriteIds.includes(item.id)} onToggleSelection={toggleFavoriteSelection} />)}
+                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id) || favoriteNames.has((item.name || "").trim())} onToggleFavorite={toggleFavorite} onCopyName={copyDishName} selecting={selectingFavorites} selected={selectedFavoriteIds.includes(item.id)} onToggleSelection={toggleFavoriteSelection} />)}
                   </div>
                 </div>
               );
@@ -487,6 +507,8 @@ function App() {
         <section className="prompt-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
           <div className="modal-title"><div><span className="eyebrow">让菜单更懂你</span><h2>编辑提示词</h2></div><button onClick={() => setPromptOpen(false)}>×</button></div>
           <textarea value={draftPrompt} onChange={(event) => setDraftPrompt(event.target.value)} />
+          <input className="token-input" type="password" value={adminToken} onChange={(event) => setAdminToken(event.target.value)} placeholder="维护口令（保存时需要）" autoComplete="off" />
+          <p className="modal-hint">提示词保存在服务器，保存后会自动在后台生成新菜单。</p>
           <div className="modal-actions"><button className="text-button" onClick={() => setDraftPrompt(DEFAULT_PROMPT)}>恢复默认</button><button className="primary-button" onClick={savePrompt}>保存提示词</button></div>
         </section>
       </div>}
@@ -499,7 +521,8 @@ function App() {
 function FoodCard({ item, favorite, onToggleFavorite, onCopyName, selecting, selected, onToggleSelection }) {
   return <article className="food-card">
     <div className="food-image">
-      {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>}
+      <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>
+      {item.imageUrl && <img src={item.imageUrl} alt={item.name} onError={(event) => { event.currentTarget.style.display = "none"; }} />}
       <span className="method-tag">{item.cookingMethod}</span>
     </div>
     <div className="food-copy">
