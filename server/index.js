@@ -87,6 +87,11 @@ function createPrompt({ prompt, count, weather, meal, existingMenu }) {
   return `${prompt}\n\n当前环境：湖南长沙，${weather.season}，${weather.condition}，${weather.temperature ?? "未知"}℃。当季食材参考：${weather.seasonalIngredients}。\n${mealInstruction}\n已有菜单（请避免重复）：${JSON.stringify(existingMenu || [])}\n\n严格只返回 JSON 数组，不要 Markdown，不要解释。每项字段必须包含 id、meal、name、summary、ingredients、method、texture、fingerFoodAdvice、allergens、ageAdvice、cookingMethod、imagePrompt。`;
 }
 
+function normalizeMeal(meal) {
+  if (["下午加餐", "水果加餐", "下午水果", "下午水果加餐"].includes(meal)) return "下午水果加餐";
+  return meal;
+}
+
 async function requestChat(prompt) {
   const config = requireKey();
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -116,7 +121,7 @@ async function requestChat(prompt) {
   const parsed = JSON.parse(content);
   const menu = Array.isArray(parsed) ? parsed : parsed.menu;
   if (!Array.isArray(menu)) throw new Error("模型返回的菜单格式不正确");
-  return menu;
+  return menu.map((item) => ({ ...item, meal: normalizeMeal(item.meal) }));
 }
 
 app.get("/api/health", (_request, response) => response.json({ ok: true }));
