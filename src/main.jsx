@@ -26,6 +26,15 @@ const STORAGE = {
   tab: "baby-food-active-tab",
 };
 
+function getInitialPrompt() {
+  const savedPrompt = localStorage.getItem(STORAGE.prompt);
+  const legacyLunchRule = "午餐营养均衡，包含肉类或鱼类，并适合自主进食训练";
+  if (!savedPrompt || (savedPrompt.includes(legacyLunchRule) && !savedPrompt.includes("午餐必须包含一份主食"))) {
+    return DEFAULT_PROMPT;
+  }
+  return savedPrompt;
+}
+
 const sampleMenu = [
   {
     id: "breakfast-pumpkin-egg",
@@ -104,7 +113,7 @@ function saveStorage(key, value) {
 
 function App() {
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem(STORAGE.tab) || "recommend");
-  const [prompt, setPrompt] = useState(() => localStorage.getItem(STORAGE.prompt) || DEFAULT_PROMPT);
+  const [prompt, setPrompt] = useState(getInitialPrompt);
   const [menu, setMenu] = useState(() => readStorage(STORAGE.menu, sampleMenu));
   const [favorites, setFavorites] = useState(() => readStorage(STORAGE.favorites, []));
   const [count, setCount] = useState(8);
