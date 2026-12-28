@@ -251,6 +251,26 @@ function App() {
     window.setTimeout(() => setNotice(""), 3200);
   }
 
+  async function copyDishName(name) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(name);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = name;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        textarea.remove();
+      }
+      showNotice(`已复制菜名：${name}`);
+    } catch {
+      showNotice("复制失败，请长按菜名手动复制");
+    }
+  }
+
   function toggleFavorite(item) {
     setFavorites((current) => {
       if (current.some((favorite) => favorite.id === item.id)) {
@@ -427,7 +447,7 @@ function App() {
                     {activeTab === "recommend" && <button onClick={() => generateMenu(meal)} disabled={loadingMeal === meal}>{loadingMeal === meal ? "准备中" : "换一批"} ↻</button>}
                   </div>
                   <div className="cards">
-                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} selecting={selectingFavorites} selected={selectedFavoriteIds.includes(item.id)} onToggleSelection={toggleFavoriteSelection} />)}
+                    {items.map((item) => <FoodCard key={item.id} item={item} favorite={favoriteIds.has(item.id)} onToggleFavorite={toggleFavorite} onCopyName={copyDishName} selecting={selectingFavorites} selected={selectedFavoriteIds.includes(item.id)} onToggleSelection={toggleFavoriteSelection} />)}
                   </div>
                 </div>
               );
@@ -458,14 +478,17 @@ function App() {
   );
 }
 
-function FoodCard({ item, favorite, onToggleFavorite, selecting, selected, onToggleSelection }) {
+function FoodCard({ item, favorite, onToggleFavorite, onCopyName, selecting, selected, onToggleSelection }) {
   return <article className="food-card">
     <div className="food-image">
       {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <div className="placeholder-art">{item.meal === "下午水果加餐" ? "🍐" : item.meal === "早餐" ? "🍳" : item.meal === "午餐" ? "🥦" : "🍜"}</div>}
       <span className="method-tag">{item.cookingMethod}</span>
     </div>
     <div className="food-copy">
-      <h3>{item.name}</h3>
+      <div className="food-title-row">
+        <h3>{item.name}</h3>
+        <button className="copy-name-button" onClick={() => onCopyName(item.name)} aria-label={`复制菜名 ${item.name}`}>📋 复制</button>
+      </div>
       <p>{item.summary}</p>
       <div className="benefit-box">
         <div className="benefit-head">
