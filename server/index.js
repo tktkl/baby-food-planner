@@ -114,7 +114,7 @@ async function requestChat(prompt) {
       messages: [
         {
           role: "system",
-          content: "你是一位熟悉婴幼儿辅食和中国家庭烹饪的营养顾问。严格遵守用户给出的年龄、食材安全和餐次要求。",
+          content: "你是一位熟悉婴幼儿辅食和中国家庭烹饪的营养顾问。严格遵守用户给出的年龄、食材安全和餐次要求。午餐必须包含适合一岁宝宝的软烂主食，并和蛋白质、蔬菜组成完整搭配。",
         },
         { role: "user", content: prompt },
       ],
